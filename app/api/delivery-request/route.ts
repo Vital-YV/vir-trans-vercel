@@ -143,6 +143,7 @@ export async function POST(request: Request) {
   const user = process.env.SMTP_USER
   const password = process.env.SMTP_PASSWORD
   const to = process.env.FORM_TO_EMAIL
+  const cc = process.env.FORM_CC_ENABLED === 'true' ? process.env.FORM_CC_EMAIL?.trim() : undefined
 
   if (!host || !Number.isInteger(port) || port < 1 || port > 65535 || port === 25 || (secure !== 'true' && secure !== 'false') || !user || !isEmail(user) || !password || !to || !isEmail(to)) {
     console.error('Form email is not configured')
@@ -158,15 +159,19 @@ export async function POST(request: Request) {
     const result = await transport.sendMail({
       from: user,
       to,
+      ...(cc && isEmail(cc) && cc.toLowerCase() !== to.toLowerCase() ? { cc } : {}),
       subject,
       text: lines.join('\n'),
       ...(isEmail(contact) ? { replyTo: contact } : {}),
     })
 
-    if (result.rejected.length || !result.accepted.length) {
+    if (!result.accepted.some((recipient: string | { address: string }) =>
+      (typeof recipient === 'string' ? recipient : recipient.address).toLowerCase() === to.toLowerCase()
+    )) {
       console.error('Form email recipient rejected')
       return NextResponse.json({ message: 'Сервис отправки временно недоступен.' }, { status: 503 })
     }
+    if (result.rejected.length) console.warn('Form email additional recipient rejected')
   } catch {
     console.error('Form email delivery failed')
     return NextResponse.json({ message: 'Сервис отправки временно недоступен.' }, { status: 503 })
