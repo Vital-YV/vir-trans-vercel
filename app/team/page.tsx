@@ -30,6 +30,8 @@ export default function TeamPage() {
   const [bonusOpen, setBonusOpen] = useState(false)
   const [bonusStatus, setBonusStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle')
   const bonusDialog = useRef<HTMLDialogElement>(null)
+  const bonusSuccessTitle = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (bonusOpen && bonusStatus === 'success') bonusSuccessTitle.current?.focus() }, [bonusOpen, bonusStatus])
   const submitBonus = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (bonusStatus === 'sending') return
@@ -129,7 +131,7 @@ export default function TeamPage() {
         <p>Раз уж вы добрались до конца нашего закулисья, для вас кое-что припасено.</p>
         <button ref={bonusOpener} type="button" className={styles.bonusButton} aria-haspopup="dialog" onClick={() => { setBonusStatus('idle'); setBonusOpen(true) }}>Забрать секретный бонус на первую перевозку</button>
       </section>
-      <dialog ref={bonusDialog} className={styles.bonusDialog} aria-labelledby="bonus-title" aria-describedby="bonus-terms" onCancel={event => { event.preventDefault(); setBonusOpen(false) }} onKeyDown={event => {
+      <dialog ref={bonusDialog} className={styles.bonusDialog} aria-labelledby={bonusStatus === 'success' ? 'bonus-success-title' : 'bonus-title'} aria-describedby={bonusStatus === 'success' ? 'bonus-success-message' : 'bonus-terms'} onCancel={event => { event.preventDefault(); setBonusOpen(false) }} onKeyDown={event => {
         if (event.key !== 'Tab') return
         const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href]')
         const first = controls[0]; const last = controls[controls.length - 1]
@@ -138,6 +140,12 @@ export default function TeamPage() {
       }}>
         {bonusOpen && <div className={styles.bonusContent}>
           <button type="button" autoFocus className={styles.bonusClose} aria-label="Закрыть окно бонуса" onClick={() => setBonusOpen(false)}>×</button>
+          {bonusStatus === 'success' ? <div className={styles.bonusSuccess}>
+            <Image className={styles.bonusSuccessLamp} src="/hero/lamp-only.png" alt="" width={1450} height={1086} sizes="(max-width: 480px) 65vw, 260px" />
+            <h2 id="bonus-success-title" ref={bonusSuccessTitle} tabIndex={-1}>Поехали с ВИР-ТРАНС!</h2>
+            <p id="bonus-success-message" role="status">Заявка на бонус получена. Проверим данные и сообщим результат на вашу электронную почту</p>
+            <button type="button" className={styles.bonusButton} onClick={() => setBonusOpen(false)}>Понятно</button>
+          </div> : <>
           <h2 id="bonus-title">Ваш секретный бонус!</h2>
           <div id="bonus-terms"><p>Скидка 20% на первый рейс. Оставьте заявку — мы проверим данные и сообщим о подтверждении. Один ИНН — один бонус. Срок действия — 30 дней после подтверждения.</p></div>
           <form className={styles.bonusForm} onSubmit={submitBonus}>
@@ -148,9 +156,9 @@ export default function TeamPage() {
             <p className={styles.bonusPrivacy} id="bonus-privacy">Данные нужны для рассмотрения заявки на бонус и связи по предполагаемой перевозке. <Link href="/privacy" target="_blank">Политика конфиденциальности</Link>.</p>
             <label className={styles.bonusConsent}><input type="checkbox" name="consent" required aria-describedby="bonus-privacy" /><span>Я согласен на обработку указанных данных ВИР-ТРАНС для рассмотрения заявки на бонус и связи по предполагаемой перевозке. <Link href="/consent/bonus" target="_blank">Текст согласия</Link></span></label>
             <button type="submit" className={styles.bonusButton} disabled={bonusStatus === 'sending'}>{bonusStatus === 'sending' ? 'Отправляем…' : 'Отправить заявку на бонус'}</button>
-            {bonusStatus === 'success' && <p role="status">Заявка на бонус получена. Мы проверим данные и сообщим о подтверждении на вашу почту</p>}
+
             {bonusStatus === 'error' && <p role="alert">Не удалось отправить заявку. Попробуйте ещё раз или напишите на v-t@vir-trans.ru.</p>}
-          </form>
+          </form></>}
         </div>}
       </dialog>
     </section>

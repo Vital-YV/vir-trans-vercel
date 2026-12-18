@@ -47,16 +47,21 @@ export async function POST(request: Request) {
   const secure = process.env.SMTP_SECURE
   const user = process.env.SMTP_USER
   const password = process.env.SMTP_PASSWORD
+  const cc = process.env.FORM_CC_ENABLED === 'true' ? process.env.FORM_CC_EMAIL?.trim() : undefined
+  const validCc = cc && validEmail(cc) && cc.toLowerCase() !== recipient ? cc : undefined
+  if (process.env.FORM_CC_ENABLED === 'true' && (!cc || !validEmail(cc))) console.warn('Bonus email additional recipient is not configured')
   if (!host || !Number.isInteger(port) || port < 1 || port > 65535 || port === 25 || (secure !== 'true' && secure !== 'false') || !user || !validEmail(user) || !password) return unavailable()
   try {
     const transport = nodemailer.createTransport({ host, port, secure: secure === 'true', requireTLS: true, auth: { user, pass: password }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10000 })
     const submittedAt = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Europe/Moscow' }).format(new Date())
     const result = await transport.sendMail({
-      from: user, to: recipient, replyTo: email,
+      from: user, to: recipient, replyTo: email, ...(validCc ? { cc: validCc } : {}),
       subject: '[Сайт ВИР-ТРАНС] Заявка на бонус 20%',
       text: [`Организация: ${company}`, `ИНН: ${inn}`, `Электронная почта: ${email}`, `Предполагаемая перевозка: ${shipment || 'не указана'}`, 'Страница: /team', `Дата и время отправки (Москва): ${submittedAt}`, 'Согласие на обработку персональных данных предоставлено: /consent/bonus, редакция от 18.12.2026.'].join('\n'),
     })
-    if (!result.accepted.some((address: string | { address: string }) => (typeof address === 'string' ? address : address.address).toLowerCase() === recipient)) return unavailable()
+    const accepted = (expected: string) => result.accepted.some((address: string | { address: string }) => (typeof address === 'string' ? address : address.address).toLowerCase() === expected.toLowerCase())
+    if (!accepted(recipient)) return unavailable()
+    if (validCc && !accepted(validCc)) console.warn('Bonus email additional recipient rejected')
   } catch {
     console.error('Bonus email delivery failed')
     return unavailable()
