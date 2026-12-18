@@ -1,0 +1,6 @@
+﻿.success { padding: 1.25rem 1.35rem; border-left: 3px solid #e86f1c; border-radius: var(--radius-sm); background: #fffdf8; color: #24353a; }
+.success h3 { margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.success p { margin: .55rem 0 0; line-height: 1.5; }
+.close { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; margin-top: 1rem; padding: .6rem 1rem; border: 0; border-radius: var(--radius-sm); background: #e86f1c; color: #fff; font-weight: 750; cursor: pointer; }
+.close:hover { background: #c35816; }
+.close:focus-visible { outline: 3px solid #24353a; outline-offset: 3px; }
