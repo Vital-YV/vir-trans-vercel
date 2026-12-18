@@ -1,4 +1,4 @@
-﻿import nodemailer from 'nodemailer'
+import nodemailer from 'nodemailer'
 import { NextResponse } from 'next/server'
 
 const recipient = 'v-t@vir-trans.ru'
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     const result = await transport.sendMail({
       from: user, to: recipient, replyTo: email,
       subject: '[Сайт ВИР-ТРАНС] Заявка на бонус 20%',
-      text: [`Организация: ${company}`, `ИНН: ${inn}`, `Электронная почта: ${email}`, `Предполагаемая перевозка: ${shipment || 'не указана'}`, 'Страница: /team', `Дата и время отправки (Москва): ${submittedAt}`, 'Согласие на обработку персональных данных предоставлено: /consent/bonus, редакция от 14.10.2026.'].join('\n'),
+      text: [`Организация: ${company}`, `ИНН: ${inn}`, `Электронная почта: ${email}`, `Предполагаемая перевозка: ${shipment || 'не указана'}`, 'Страница: /team', `Дата и время отправки (Москва): ${submittedAt}`, 'Согласие на обработку персональных данных предоставлено: /consent/bonus, редакция от 18.12.2026.'].join('\n'),
     })
     if (!result.accepted.some((address: string | { address: string }) => (typeof address === 'string' ? address : address.address).toLowerCase() === recipient)) return unavailable()
   } catch {

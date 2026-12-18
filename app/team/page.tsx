@@ -139,11 +139,11 @@ export default function TeamPage() {
         {bonusOpen && <div className={styles.bonusContent}>
           <button type="button" autoFocus className={styles.bonusClose} aria-label="Закрыть окно бонуса" onClick={() => setBonusOpen(false)}>×</button>
           <h2 id="bonus-title">Ваш секретный бонус!</h2>
-          <div id="bonus-terms"><p>Вам полагается скидка на первый рейс в размере 20% от согласованной ставки.</p><p>После проверки данных мы сообщим о подтверждении бонуса. Подтверждённый бонус действует в течение 30 дней с момента подтверждения.</p></div>
+          <div id="bonus-terms"><p>Скидка 20% на первый рейс. Оставьте заявку — мы проверим данные и сообщим о подтверждении. Один ИНН — один бонус. Срок действия — 30 дней после подтверждения.</p></div>
           <form className={styles.bonusForm} onSubmit={submitBonus}>
             <label htmlFor="bonus-inn">ИНН компании — обязательно<input id="bonus-inn" name="inn" type="text" inputMode="numeric" pattern="[0-9]{10}|[0-9]{12}" maxLength={12} required aria-describedby="bonus-inn-help" /><small id="bonus-inn-help">10 или 12 цифр</small></label>
             <label htmlFor="bonus-company">Название компании — обязательно<input id="bonus-company" name="company" type="text" maxLength={120} required autoComplete="organization" /></label>
-            <label htmlFor="bonus-email">Электронная почта — обязательно<input id="bonus-email" name="email" type="email" maxLength={254} required autoComplete="email" aria-describedby="bonus-email-help" /><small id="bonus-email-help">На этот адрес сообщим о подтверждении бонуса</small></label>
+            <label htmlFor="bonus-email">Электронная почта — обязательно<input id="bonus-email" name="email" type="email" maxLength={254} required autoComplete="email" aria-describedby="bonus-email-help" /><small id="bonus-email-help">На этот адрес сообщим о результате рассмотрения заявки</small></label>
             <label htmlFor="bonus-shipment">Предполагаемая перевозка — необязательно<textarea id="bonus-shipment" name="shipment" maxLength={3000} placeholder="Маршрут, груз — если уже известны" /></label>
             <p className={styles.bonusPrivacy} id="bonus-privacy">Данные нужны для рассмотрения заявки на бонус и связи по предполагаемой перевозке. <Link href="/privacy" target="_blank">Политика конфиденциальности</Link>.</p>
             <label className={styles.bonusConsent}><input type="checkbox" name="consent" required aria-describedby="bonus-privacy" /><span>Я согласен на обработку указанных данных ВИР-ТРАНС для рассмотрения заявки на бонус и связи по предполагаемой перевозке. <Link href="/consent/bonus" target="_blank">Текст согласия</Link></span></label>
