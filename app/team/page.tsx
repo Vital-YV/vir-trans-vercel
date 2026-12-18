@@ -28,13 +28,31 @@ export default function TeamPage() {
   const opener = useRef<HTMLButtonElement | null>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const [bonusOpen, setBonusOpen] = useState(false)
-  const [bonusStatus, setBonusStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle')
+  const [bonusStatus, setBonusStatus] = useState<'idle' | 'sending' | 'success' | 'already' | 'error'>('idle')
   const bonusDialog = useRef<HTMLDialogElement>(null)
   const bonusSuccessTitle = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { if (bonusOpen && bonusStatus === 'success') bonusSuccessTitle.current?.focus() }, [bonusOpen, bonusStatus])
+  const bonusSubmitted = useRef(false)
+  const bonusSubmitting = useRef(false)
+  const [hatBowing, setHatBowing] = useState(false)
+  const hatTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (hatTimer.current) clearTimeout(hatTimer.current) }, [])
+  useEffect(() => { if (bonusOpen && (bonusStatus === 'success' || bonusStatus === 'already')) bonusSuccessTitle.current?.focus() }, [bonusOpen, bonusStatus])
+  const openBonus = () => {
+    try { bonusSubmitted.current ||= sessionStorage.getItem('vir-trans-bonus-submitted') === 'true' } catch { /* Keep in-memory state when storage is unavailable. */ }
+    setBonusStatus(bonusSubmitted.current ? 'already' : 'idle')
+    setHatBowing(false)
+    setBonusOpen(true)
+  }
+  const finishBonus = () => {
+    if (hatBowing) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setBonusOpen(false); return }
+    setHatBowing(true)
+    hatTimer.current = setTimeout(() => { setBonusOpen(false); setHatBowing(false); hatTimer.current = null }, 1000)
+  }
   const submitBonus = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (bonusStatus === 'sending') return
+    if (bonusSubmitting.current || bonusSubmitted.current) return
+    bonusSubmitting.current = true
     const form = event.currentTarget
     const data = new FormData(form)
     setBonusStatus('sending')
@@ -44,9 +62,16 @@ export default function TeamPage() {
         body: JSON.stringify({ company: data.get('company'), inn: data.get('inn'), email: data.get('email'), shipment: data.get('shipment'), consent: data.get('consent') === 'on' }),
       })
       if (!response.ok) throw new Error('Send failed')
+      bonusSubmitted.current = true
+      try { sessionStorage.setItem('vir-trans-bonus-submitted', 'true') } catch { /* Keep in-memory state when storage is unavailable. */ }
       form.reset()
       setBonusStatus('success')
-    } catch { setBonusStatus('error') }
+      try {
+        const sound = new Audio('/sounds/bonus-coins.wav')
+        sound.volume = 0.3
+        void sound.play().catch(() => {})
+      } catch { /* Audio is optional. */ }
+    } catch { setBonusStatus('error') } finally { bonusSubmitting.current = false }
   }
   const bonusOpener = useRef<HTMLButtonElement>(null)
   const isOpen = active !== null
@@ -129,9 +154,9 @@ export default function TeamPage() {
         <span className={styles.pin} aria-hidden="true" />
         <h2 id="secret-note-title">Любопытство окупается!</h2>
         <p>Раз уж вы добрались до конца нашего закулисья, для вас кое-что припасено.</p>
-        <button ref={bonusOpener} type="button" className={styles.bonusButton} aria-haspopup="dialog" onClick={() => { setBonusStatus('idle'); setBonusOpen(true) }}>Забрать секретный бонус на первую перевозку</button>
+        <button ref={bonusOpener} type="button" className={styles.bonusButton} aria-haspopup="dialog" onClick={openBonus}>Забрать секретный бонус на первую перевозку</button>
       </section>
-      <dialog ref={bonusDialog} className={styles.bonusDialog} aria-labelledby={bonusStatus === 'success' ? 'bonus-success-title' : 'bonus-title'} aria-describedby={bonusStatus === 'success' ? 'bonus-success-message' : 'bonus-terms'} onCancel={event => { event.preventDefault(); setBonusOpen(false) }} onKeyDown={event => {
+      <dialog ref={bonusDialog} className={styles.bonusDialog} aria-labelledby={bonusStatus === 'success' || bonusStatus === 'already' ? 'bonus-success-title' : 'bonus-title'} aria-describedby={bonusStatus === 'success' ? 'bonus-success-message' : bonusStatus === 'already' ? undefined : 'bonus-terms'} onCancel={event => { event.preventDefault(); if (!hatBowing && bonusStatus !== 'sending') setBonusOpen(false) }} onKeyDown={event => {
         if (event.key !== 'Tab') return
         const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href]')
         const first = controls[0]; const last = controls[controls.length - 1]
@@ -139,12 +164,15 @@ export default function TeamPage() {
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
       }}>
         {bonusOpen && <div className={styles.bonusContent}>
-          <button type="button" autoFocus className={styles.bonusClose} aria-label="Закрыть окно бонуса" onClick={() => setBonusOpen(false)}>×</button>
-          {bonusStatus === 'success' ? <div className={styles.bonusSuccess}>
+          <button type="button" autoFocus className={styles.bonusClose} aria-label="Закрыть окно бонуса" disabled={hatBowing || bonusStatus === 'sending'} onClick={() => setBonusOpen(false)}>×</button>
+          {bonusStatus === 'already' ? <div className={styles.bonusSuccess}>
+            <h2 id="bonus-success-title" ref={bonusSuccessTitle} tabIndex={-1}>Вы уже отправили заявку</h2>
+          </div> : bonusStatus === 'success' ? <div className={styles.bonusSuccess}>
             <Image className={styles.bonusSuccessLamp} src="/hero/lamp-only.png" alt="" width={1450} height={1086} sizes="(max-width: 480px) 65vw, 260px" />
             <h2 id="bonus-success-title" ref={bonusSuccessTitle} tabIndex={-1}>Поехали с ВИР-ТРАНС!</h2>
             <p id="bonus-success-message" role="status">Заявка на бонус получена. Проверим данные и сообщим результат на вашу электронную почту</p>
-            <button type="button" className={styles.bonusButton} onClick={() => setBonusOpen(false)}>Понятно</button>
+            {hatBowing && <svg className={styles.bonusHat} viewBox="0 0 100 70" aria-hidden="true"><path d="M26 48 32 13 Q50 8 68 13 L74 48" fill="#24353a" /><path d="M30 38 Q50 43 70 38 L72 47 Q50 52 28 47Z" fill="#e86f1c" /><path d="M7 50 Q50 63 93 50 Q91 65 50 65 Q9 65 7 50Z" fill="#24353a" /></svg>}
+            <button type="button" className={styles.bonusButton} disabled={hatBowing} onClick={finishBonus}>Дело в шляпе!</button>
           </div> : <>
           <h2 id="bonus-title">Ваш секретный бонус!</h2>
           <div id="bonus-terms"><p>Скидка 20% на первый рейс. Оставьте заявку — мы проверим данные и сообщим о подтверждении. Один ИНН — один бонус. Срок действия — 30 дней после подтверждения.</p></div>

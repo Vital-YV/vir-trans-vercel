@@ -312,3 +312,7 @@
 .bonusContent .bonusSuccess h2 { padding: 0; outline: none; }
 .bonusSuccess p { max-width: 28rem; }
 .bonusSuccess .bonusButton { min-width: 10rem; }
+
+.bonusHat { width: 76px; height: 54px; margin: -.25rem 0 .4rem; transform-origin: 50% 90%; animation: bonusHatBow 1s ease-in-out both; }
+@keyframes bonusHatBow { 0% { opacity: 0; transform: translateY(8px) rotate(0); } 25% { opacity: 1; transform: translateY(-8px) rotate(0); } 55% { opacity: 1; transform: translateY(-8px) rotate(-17deg); } 80% { opacity: 1; transform: translateY(-8px) rotate(0); } 100% { opacity: 0; transform: translateY(0) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .bonusHat { animation: none; } }
