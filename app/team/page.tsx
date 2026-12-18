@@ -1,8 +1,8 @@
-﻿'use client'
+'use client'
 import Image from 'next/image'
 import Link from 'next/link'
 import BrandLogo from '../BrandLogo'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import styles from './team.module.css'
 
 const photos = [
@@ -28,7 +28,24 @@ export default function TeamPage() {
   const opener = useRef<HTMLButtonElement | null>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const [bonusOpen, setBonusOpen] = useState(false)
+  const [bonusStatus, setBonusStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle')
   const bonusDialog = useRef<HTMLDialogElement>(null)
+  const submitBonus = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (bonusStatus === 'sending') return
+    const form = event.currentTarget
+    const data = new FormData(form)
+    setBonusStatus('sending')
+    try {
+      const response = await fetch('/api/bonus', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company: data.get('company'), inn: data.get('inn'), email: data.get('email'), shipment: data.get('shipment'), consent: data.get('consent') === 'on' }),
+      })
+      if (!response.ok) throw new Error('Send failed')
+      form.reset()
+      setBonusStatus('success')
+    } catch { setBonusStatus('error') }
+  }
   const bonusOpener = useRef<HTMLButtonElement>(null)
   const isOpen = active !== null
   const move = (direction: number) => setActive(current => current === null ? null : (current + direction + photos.length) % photos.length)
@@ -110,11 +127,11 @@ export default function TeamPage() {
         <span className={styles.pin} aria-hidden="true" />
         <h2 id="secret-note-title">Любопытство окупается!</h2>
         <p>Раз уж вы добрались до конца нашего закулисья, для вас кое-что припасено.</p>
-        <button ref={bonusOpener} type="button" className={styles.bonusButton} aria-haspopup="dialog" onClick={() => setBonusOpen(true)}>Забрать секретный бонус на первую перевозку</button>
+        <button ref={bonusOpener} type="button" className={styles.bonusButton} aria-haspopup="dialog" onClick={() => { setBonusStatus('idle'); setBonusOpen(true) }}>Забрать секретный бонус на первую перевозку</button>
       </section>
-      <dialog ref={bonusDialog} className={styles.bonusDialog} aria-labelledby="bonus-title" aria-describedby="bonus-terms bonus-unavailable" onCancel={event => { event.preventDefault(); setBonusOpen(false) }} onKeyDown={event => {
+      <dialog ref={bonusDialog} className={styles.bonusDialog} aria-labelledby="bonus-title" aria-describedby="bonus-terms" onCancel={event => { event.preventDefault(); setBonusOpen(false) }} onKeyDown={event => {
         if (event.key !== 'Tab') return
-        const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled)')
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href]')
         const first = controls[0]; const last = controls[controls.length - 1]
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
@@ -122,16 +139,17 @@ export default function TeamPage() {
         {bonusOpen && <div className={styles.bonusContent}>
           <button type="button" autoFocus className={styles.bonusClose} aria-label="Закрыть окно бонуса" onClick={() => setBonusOpen(false)}>×</button>
           <h2 id="bonus-title">Ваш секретный бонус!</h2>
-          <div id="bonus-terms"><p>Вам полагается скидка на первый рейс в размере 20% от согласованной ставки.</p><p>Скидка действует в течение 30 дней с момента регистрации.</p></div>
-          <form className={styles.bonusForm} onSubmit={event => event.preventDefault()}>
+          <div id="bonus-terms"><p>Вам полагается скидка на первый рейс в размере 20% от согласованной ставки.</p><p>После проверки данных мы сообщим о подтверждении бонуса. Подтверждённый бонус действует в течение 30 дней с момента подтверждения.</p></div>
+          <form className={styles.bonusForm} onSubmit={submitBonus}>
             <label htmlFor="bonus-inn">ИНН компании — обязательно<input id="bonus-inn" name="inn" type="text" inputMode="numeric" pattern="[0-9]{10}|[0-9]{12}" maxLength={12} required aria-describedby="bonus-inn-help" /><small id="bonus-inn-help">10 или 12 цифр</small></label>
-            <label htmlFor="bonus-company">Название компании — обязательно<input id="bonus-company" name="company" type="text" required autoComplete="organization" /></label>
-            <label htmlFor="bonus-email">Электронная почта — обязательно<input id="bonus-email" name="email" type="email" required autoComplete="email" aria-describedby="bonus-email-help" /><small id="bonus-email-help">На этот адрес отправим номер регистрации вашего бонуса</small></label>
-            <label htmlFor="bonus-shipment">Предполагаемая перевозка — необязательно<textarea id="bonus-shipment" name="shipment" placeholder="Маршрут, груз — если уже известны" /></label>
-            <p className={styles.bonusPrivacy} id="bonus-privacy">Данные нужны для регистрации бонуса и связи по предполагаемой перевозке. Сейчас они не отправляются и не сохраняются. Политика конфиденциальности и полный текст согласия пока не опубликованы; до их публикации регистрация недоступна.</p>
-            <label className={styles.bonusConsent}><input type="checkbox" name="consent" required disabled aria-describedby="bonus-privacy" />Я согласен на обработку указанных данных ВИР-ТРАНС для регистрации бонуса и связи по предполагаемой перевозке.</label>
-            <p className={styles.bonusPrivacy} id="bonus-unavailable">Регистрация станет доступна после подключения отправки и сохранения заявки. До этого бонус не регистрируется и 30-дневный срок не начинается.</p>
-            <button type="submit" className={styles.bonusButton} disabled aria-describedby="bonus-unavailable bonus-privacy">Зарегистрировать бонус</button>
+            <label htmlFor="bonus-company">Название компании — обязательно<input id="bonus-company" name="company" type="text" maxLength={120} required autoComplete="organization" /></label>
+            <label htmlFor="bonus-email">Электронная почта — обязательно<input id="bonus-email" name="email" type="email" maxLength={254} required autoComplete="email" aria-describedby="bonus-email-help" /><small id="bonus-email-help">На этот адрес сообщим о подтверждении бонуса</small></label>
+            <label htmlFor="bonus-shipment">Предполагаемая перевозка — необязательно<textarea id="bonus-shipment" name="shipment" maxLength={3000} placeholder="Маршрут, груз — если уже известны" /></label>
+            <p className={styles.bonusPrivacy} id="bonus-privacy">Данные нужны для рассмотрения заявки на бонус и связи по предполагаемой перевозке. <Link href="/privacy" target="_blank">Политика конфиденциальности</Link>.</p>
+            <label className={styles.bonusConsent}><input type="checkbox" name="consent" required aria-describedby="bonus-privacy" /><span>Я согласен на обработку указанных данных ВИР-ТРАНС для рассмотрения заявки на бонус и связи по предполагаемой перевозке. <Link href="/consent/bonus" target="_blank">Текст согласия</Link></span></label>
+            <button type="submit" className={styles.bonusButton} disabled={bonusStatus === 'sending'}>{bonusStatus === 'sending' ? 'Отправляем…' : 'Отправить заявку на бонус'}</button>
+            {bonusStatus === 'success' && <p role="status">Заявка на бонус получена. Мы проверим данные и сообщим о подтверждении на вашу почту</p>}
+            {bonusStatus === 'error' && <p role="alert">Не удалось отправить заявку. Попробуйте ещё раз или напишите на v-t@vir-trans.ru.</p>}
           </form>
         </div>}
       </dialog>
